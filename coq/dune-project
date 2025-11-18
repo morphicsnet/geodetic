@@ -1,0 +1,9 @@
+(lang dune 3.13)
+(using coq 0.7)
+
+(name geodetic_coq)
+(generate_opam_files false)
+
+; Coq/OCaml build skeleton for Universal Geodetic Kernel v0.1
+; - Add coq/dune with (coq.theory ...) and modules ellipsoid ecef_geodetic helmert extraction
+; - Pinned to dune 3.13; adjust if your environment uses a different dune version

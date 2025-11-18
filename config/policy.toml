@@ -1,0 +1,27 @@
+# Universal Geodetic Kernel v0.1 — Organization Policy
+[policy]
+trust_mode_default = "formal_only"
+vertical_default   = "horizontal_only"
+permitted_frames = ["WGS84_G2139", "ITRF2014"]
+
+[policy.default_epoch.per_frame]
+WGS84_G2139 = 2020.0
+ITRF2014    = 2010.0
+
+[policy.default_epoch]
+global_fallback = 2022.0
+
+[policy.plugins.grid_shift]
+visible = true
+enabled_default = false
+
+[policy.compliance]
+enforce_formal_only  = false
+allow_epoch_override = true
+
+# Optional region policy example for UCSC NAD27 bbox
+[[policy.region_policies]]
+id = "UCSC_NAD27_BBOX"
+bbox = { west = -122.31, south = 36.75, east = -121.81, north = 37.25 }
+permitted_frames = ["WGS84_G2139", "ITRF2014"]
+grid_shift_visible = true

@@ -1,0 +1,32 @@
+opam-version: "2.1"
+maintainer: "Universal Geodetic Kernel Team"
+authors: ["UGK Team"]
+license: "Apache-2.0 OR MIT"
+homepage: "https://example.org/geodetic"
+bug-reports: "https://example.org/geodetic/issues"
+dev-repo: "git+https://example.org/geodetic"
+synopsis: "Universal Geodetic Kernel — Coq/OCaml build (reproducible toolchain)"
+description: """
+Pinned toolchain for building Coq theories via dune and producing the OCaml/C shared library.
+This package is intended to be installed locally with `opam install -y .` to reproduce CI.
+"""
+
+depends: [
+  "ocaml" {>= "4.14" & < "5.0"}
+  "dune" {>= "3.13" & < "4.0"}
+  "coq" {>= "8.18" & < "8.19~"}
+  "coq-dune" {>= "0.7"}
+]
+
+build: [
+  ["dune" "build" "-p" name "-j" jobs]
+]
+
+install: [
+  ["dune" "install" "-p" name]
+]
+
+depexts: [
+]
+
+tags: ["coq" "geodesy" "ocaml" "ffi" "rust"]

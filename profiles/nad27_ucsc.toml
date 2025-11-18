@@ -1,0 +1,43 @@
+[datum]
+id = "NAD27_UCSC"
+ellipsoid_semi_major_m = 6378206.4
+flattening = 0.0033900753
+
+[region]
+description = "UCSC Central Coast NAD27 pilot region (Santa Cruz, CA)"
+
+[region.extent_bbox]
+west = -122.31
+south = 36.75
+east = -121.81
+north = 37.25
+
+[helmert]
+dx_m = 4902.775808630082
+dy_m = -1568.7850719388307
+dz_m = 1678.0324611822446
+rx_arcsec = 1.3148636003486651
+ry_arcsec = -111.75382834560615
+rz_arcsec = -131.00010448982465
+scale_ppm = 5.307193052172514
+
+[targets]
+frames = [
+    "WGS84_G2139",
+    "ITRF2014",
+]
+
+[validation]
+gcp_csv = "tests/data/gcps_nad27_ucsc.csv"
+region_of_validity = "bbox"
+
+[metadata]
+version = "0.1-draft"
+source = "NGS datasheets (station list per tests/data/gcps_nad27_ucsc.csv); Santa Cruz County survey control (pending permission)"
+license = "Public domain for NGS (NGS public domain); County data per permission letter"
+disclaimer = "Single Helmert parameters are region-limited; use only within declared bbox after calibration."
+calibration_date = "2025-11-18"
+calibration_tool = "tools/calibrate_helmert.py"
+calibration_train_frac = "0.7"
+calibration_seed = "42"
+calibration_source_csv = "tests/data/gcps_nad27_ucsc.csv"

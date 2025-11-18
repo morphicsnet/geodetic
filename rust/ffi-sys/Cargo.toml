@@ -1,0 +1,16 @@
+[package]
+name = "ffi-sys"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+description = "Raw FFI bindings to the verified OCaml C ABI (placeholder in v0.1)"
+repository = "https://example.org/geodetic" # TODO: set real repo URL
+readme = "../../README.md"
+
+[lib]
+name = "geodetic_ffi_sys"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[dependencies]
+libc = "0.2"

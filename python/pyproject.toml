@@ -1,0 +1,29 @@
+[build-system]
+requires = ["maturin>=1.4,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "geodetic"
+version = "0.1.0"
+description = "Universal Geodetic Kernel Python bindings (v0.1 scaffolding)"
+readme = "../README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0 OR MIT" }
+authors = [{ name = "Universal Geodetic Kernel Team" }]
+keywords = ["geodesy", "coq", "rust", "pyo3", "maturin"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Rust",
+  "License :: OSI Approved :: Apache Software License",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Development Status :: 3 - Alpha",
+]
+
+[tool.maturin]
+# Build a pyo3 extension module exposed to Python as geodetic.geodetic_native
+bindings = "pyo3"
+module-name = "geodetic.geodetic_native"
+# The Rust extension crate lives in this directory (python/), depending on ../../rust/kernel
+features = []

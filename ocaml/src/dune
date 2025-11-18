@@ -1,0 +1,19 @@
+; Universal Geodetic Kernel — Dune foreign C shared library for FFI dl tests
+; Produces libgeodetic_stub.{so,dylib} under _build/default/ocaml/src/ when run from repo root,
+; or under ocaml/_build/default/src/ when run from ocaml/ subdir.
+
+; OCaml library that hosts the geocert + geodetic modules. This gets linked into the C foreign_library
+; so OCaml runtime startup can reach the Callback.register-ed function.
+(library
+ (name geodetic_ocaml)
+ (modules geocert geodetic)
+)
+
+(foreign_library
+ (archive_name geodetic_stub)
+ (language c)
+ (names ffi_stubs)
+ (c_flags (:standard -I ../include))
+ (modes (shared))
+ (libraries geodetic_ocaml)
+)

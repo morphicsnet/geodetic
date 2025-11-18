@@ -1,0 +1,7 @@
+; Coq theory definition for Universal Geodetic Kernel v0.1 (bootstrap)
+; This lists modules that will be introduced with admitted lemmas to enable extraction flow.
+
+(coq.theory
+ (name geodetic)
+ (synopsis "Formal definitions and proofs scaffold for geodetic transforms")
+ (modules ellipsoid ecef_geodetic helmert extraction))

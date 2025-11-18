@@ -1,0 +1,17 @@
+[package]
+name = "geodetic_geodetic_native"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+description = "Universal Geodetic Kernel Python bindings (pyo3, v0.1 scaffolding)"
+readme = "../README.md"
+
+[lib]
+name = "geodetic_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.21", features = ["extension-module"] }
+# Depend on the Rust kernel crate (package name "kernel", crate name "geodetic_kernel")
+geodetic_kernel = { path = "../rust/kernel", package = "kernel" }
+anyhow = "1"

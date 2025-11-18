@@ -1,0 +1,260 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  coq:
+    name: Coq build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup OCaml + opam
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "4.14.1"
+          opam-depext: true
+
+      - name: Install locked toolchain (opam)
+        run: opam install -y .
+
+      - name: Build Coq project
+        working-directory: coq
+        run: opam exec -- dune build
+  rust:
+    name: Rust build and test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build workspace
+        run: cargo build --workspace --all-features --all-targets
+
+      - name: Run tests (kernel)
+        env:
+          ACCEPTANCE_STRICT: "0" # allow empty GCP dataset to pass in scaffolding
+        run: cargo test -p kernel -- --nocapture
+
+      - name: Validate data scaffolding (CSV header exists)
+        run: |
+          test -f tests/data/gcps_nad27_ucsc.csv
+          head -n1 tests/data/gcps_nad27_ucsc.csv | grep -q "^old_lat,old_lon,old_h,new_lat,new_lon,new_h,frame_id,epoch,source_id,source_accuracy_m,point_id"
+
+  rust_unverified:
+    name: Rust unverified feature tests
+    needs: rust
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build (unverified feature)
+        run: cargo build -p kernel --features unverified --all-targets
+
+      - name: Run tests (unverified feature, env disabled)
+        env:
+          ACCEPTANCE_STRICT: "0"
+        run: cargo test -p kernel --features unverified -- --nocapture
+
+      - name: Run tests (unverified feature, env enabled)
+        env:
+          ACCEPTANCE_STRICT: "0"
+          GEODETIC_ENABLE_UNVERIFIED: "1"
+        run: cargo test -p kernel --features unverified -- --nocapture
+
+  rust_dl:
+    name: Rust dl feature tests (C stub)
+    needs: rust
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup OCaml + opam (for dune)
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "4.14.1"
+          opam-depext: true
+
+      - name: Install dune
+        run: opam install -y dune
+
+      - name: Build shared library (dune)
+        working-directory: ocaml
+        run: opam exec -- dune build
+
+      - name: Export GEODETIC_VERIFIED_LIB from dune artifact
+        shell: bash
+        run: |
+          set -e
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            CAND1="$GITHUB_WORKSPACE/_build/default/ocaml/src/libgeodetic_stub.so"
+            CAND2="$GITHUB_WORKSPACE/ocaml/_build/default/src/libgeodetic_stub.so"
+          else
+            CAND1="$GITHUB_WORKSPACE/_build/default/ocaml/src/libgeodetic_stub.dylib"
+            CAND2="$GITHUB_WORKSPACE/ocaml/_build/default/src/libgeodetic_stub.dylib"
+          fi
+          if [ -f "$CAND1" ]; then
+            echo "GEODETIC_VERIFIED_LIB=$CAND1" >> "$GITHUB_ENV"
+          elif [ -f "$CAND2" ]; then
+            echo "GEODETIC_VERIFIED_LIB=$CAND2" >> "$GITHUB_ENV"
+          else
+            echo "Could not locate libgeodetic_stub shared library" >&2
+            find "$GITHUB_WORKSPACE" -maxdepth 4 -name 'libgeodetic_stub.*' -print || true
+            exit 1
+          fi
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run dl tests
+        env:
+          ACCEPTANCE_STRICT: "0"
+        run: cargo test -p kernel --features dl -- --nocapture
+
+  python:
+    name: Python build and smoke test
+    needs: [rust, rust_unverified, rust_dl]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install maturin
+        run: pip install --upgrade pip maturin
+
+      - name: Lint profile/policy (TOML/CSV)
+        run: |
+          pip install tomli
+          python tests/ci/lint_profiles.py --profile profiles/nad27_ucsc.toml --policy config/policy.toml
+
+      - name: Build and install Python extension
+        run: maturin develop -m python/pyproject.toml
+
+      - name: Run Python smoke test
+        run: python tests/python/smoke.py --profile profiles/nad27_ucsc.toml
+
+      - name: Acceptance report (non-strict)
+        run: |
+          pip install tomli
+          python tests/ci/acceptance_report.py --profile profiles/nad27_ucsc.toml || true
+
+      - name: Acceptance report (strict if data present)
+        run: |
+          LINES=$(wc -l < tests/data/gcps_nad27_ucsc.csv || echo 0)
+          if [ "$LINES" -gt 1 ]; then
+            python tests/ci/acceptance_report.py --profile profiles/nad27_ucsc.toml --strict
+          else
+            echo "No GCP rows; skipping strict acceptance"
+          fi
+      - name: Generate certificate (non-strict)
+        run: |
+          pip install tomli
+          mkdir -p artifacts/certificates
+          python tools/generate_certificate.py --profile profiles/nad27_ucsc.toml --policy config/policy.toml --out artifacts/certificates/NAD27_UCSC_certificate.json || true
+
+      - name: Upload certificate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: geodetic-certificate-${{ matrix.os }}
+          path: artifacts/certificates/*.json
+          if-no-files-found: ignore
+
+  python_wheels:
+    name: Build Python wheels and smoke test
+    needs: python
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.10"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install maturin
+        run: pip install --upgrade pip maturin
+
+      - name: Build wheels (macOS)
+        if: runner.os == 'macOS'
+        run: maturin build -m python/pyproject.toml --release -o dist
+
+      - name: Build wheels (manylinux_2_28)
+        if: runner.os == 'Linux'
+        run: maturin build -m python/pyproject.toml --release -o dist --compatibility manylinux_2_28
+
+      - name: Audit wheel artifacts
+        shell: bash
+        run: |
+          set -e
+          ls -l dist || true
+          COUNT=$(ls -1 dist/*.whl 2>/dev/null | wc -l | tr -d ' ')
+          if [ "$COUNT" -lt 1 ]; then
+            echo "No wheels produced in dist/"
+            exit 1
+          fi
+          echo "Found $COUNT wheel(s):"
+          ls -1 dist/*.whl
+
+      - name: Wheel smoke test
+        shell: bash
+        run: |
+          set -e
+          python -m venv .venv-wheel
+          source .venv-wheel/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install dist/*.whl
+          python tests/python/smoke.py --profile profiles/nad27_ucsc.toml
+
+      - name: Upload wheel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: geodetic-wheels-${{ matrix.os }}
+          path: dist/*

@@ -1,0 +1,23 @@
+# OS/macOS
+.DS_Store
+
+# Python
+__pycache__/
+.venv/
+.venv_ci/
+*.pyc
+
+# Build artifacts
+artifacts/
+.nra.cache
+libgeodetic_stub.dylib
+
+# Coq build outputs
+**/*.aux
+**/*.glob
+**/*.vo
+**/*.vos
+**/*.vok
+
+# Rust build directories
+**/target/
